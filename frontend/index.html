@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>PharmaSage – AI Drug Intelligence</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <style>
+    :root {
+      --bg: #0b0f1a;
+      --card: rgba(255,255,255,0.08);
+      --border: rgba(255,255,255,0.12);
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --accent: #7c7cff;
+    }
+
+    body.light {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --border: #e5e7eb;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --accent: #4f46e5;
+    }
+
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      transition: background 0.3s ease, color 0.3s ease;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: auto;
+      padding: 40px 20px 80px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 48px;
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 12px;
+    }
+
+    .btn {
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 24px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 140px;
+      margin-top: 12px;
+      padding: 14px;
+      border-radius: 12px;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .analyze {
+      margin-top: 24px;
+      width: 100%;
+      padding: 16px;
+      border-radius: 14px;
+      border: none;
+      background: linear-gradient(135deg, var(--accent), #6366f1);
+      color: white;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    .confidence {
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-weight: 600;
+      display: inline-block;
+      margin-bottom: 20px;
+    }
+
+    .High { background: rgba(34,197,94,0.15); color: #22c55e; }
+    .Medium { background: rgba(245,158,11,0.15); color: #f59e0b; }
+    .Low { background: rgba(239,68,68,0.15); color: #ef4444; }
+
+    .score-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .score-box {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      text-align: center;
+    }
+
+    .explain-box {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+      cursor: pointer;
+    }
+
+    .explain-long {
+      display: none;
+      margin-top: 10px;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .explain-box.active .explain-long {
+      display: block;
+    }
+  </style>
+</head>
+
+<body>
+<div class="container">
+
+<header>
+  <div>
+    <h1>PharmaSage</h1>
+    <p style="color:var(--muted)">Explainable AI for drug repurposing decisions</p>
+  </div>
+  <div class="top-actions">
+    <button class="btn" id="generateBtn">✨ Generate Example Input</button>
+    <button class="btn" id="themeToggle">🌗 Theme</button>
+  </div>
+</header>
+
+<div class="grid">
+  <div class="card">
+    <h3>Patent Intelligence</h3>
+    <textarea id="patentText"></textarea>
+  </div>
+  <div class="card">
+    <h3>Clinical Evidence</h3>
+    <textarea id="trialText"></textarea>
+  </div>
+  <div class="card">
+    <h3>Market Signals</h3>
+    <textarea id="marketText"></textarea>
+  </div>
+</div>
+
+<button class="analyze" id="analyzeBtn">Analyze Opportunity</button>
+
+<div id="resultBox"></div>
+
+</div>
+
+<script>
+let demoIndex = 0;
+const body = document.body;
+
+const examples = [
+  {
+    patent: "No novel mechanism described. Patent focuses mainly on formulation stability.",
+    trial: "Preclinical in vitro study only, with no human clinical evidence.",
+    market: "Limited commercial interest and unclear market demand."
+  },
+  {
+    patent: "Patent mentions potential secondary effects but does not establish a new mechanism.",
+    trial: "Observational clinical study reported moderate symptom improvement.",
+    market: "Some unmet need exists, but adoption barriers remain."
+  },
+  {
+    patent: "Patent describes a novel mechanism enabling repurposing through neuroprotective pathways.",
+    trial: "Randomized Phase II clinical trial demonstrated statistically significant efficacy.",
+    market: "Large unmet clinical need with strong demand for affordable therapies."
+  }
+];
+
+generateBtn.onclick = () => {
+  const e = examples[demoIndex];
+  patentText.value = e.patent;
+  trialText.value = e.trial;
+  marketText.value = e.market;
+  resultBox.innerHTML = "";
+  demoIndex = (demoIndex + 1) % examples.length;
+};
+
+themeToggle.onclick = () => {
+  body.classList.toggle("light");
+};
+
+analyzeBtn.onclick = async () => {
+  resultBox.innerHTML = "<p>Running analysis...</p>";
+
+  const res = await fetch("http://127.0.0.1:8000/analyze", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      drug_name: "Demo Drug",
+      patent_text: patentText.value,
+      trial_text: trialText.value,
+      market_text: marketText.value,
+      suggested_use: "Demo"
+    })
+  });
+
+  const d = await res.json();
+
+  resultBox.innerHTML = `
+    <span class="confidence ${d.confidence}">${d.confidence} Confidence</span>
+
+    <div class="score-grid">
+      <div class="score-box">Patent<br><strong>${d.patent_score}</strong></div>
+      <div class="score-box">Clinical<br><strong>${d.trial_score}</strong></div>
+      <div class="score-box">Market<br><strong>${d.market_score}</strong></div>
+      <div class="score-box">Final<br><strong>${d.master_score}</strong></div>
+    </div>
+
+    <div class="explain-box" onclick="this.classList.toggle('active')">
+      <strong>Patent Evidence</strong>
+      <div class="explain-long">${d.evidence.patent}</div>
+    </div>
+
+    <div class="explain-box" onclick="this.classList.toggle('active')">
+      <strong>Clinical Evidence</strong>
+      <div class="explain-long">${d.evidence.trial}</div>
+    </div>
+
+    <div class="explain-box" onclick="this.classList.toggle('active')">
+      <strong>Market Evidence</strong>
+      <div class="explain-long">${d.evidence.market}</div>
+    </div>
+  `;
+};
+</script>
+</body>
+</html>
